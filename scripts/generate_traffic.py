@@ -39,7 +39,7 @@ def call(base: str, method: str, path: str, body: dict | None = None) -> int:
             return resp.status
     except urllib.error.HTTPError as e:
         return e.code
-    except (urllib.error.URLError, TimeoutError):
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
         return 0  # connection problem
 
 

@@ -17,6 +17,13 @@ by GitHub Actions, and observed with Prometheus + Grafana (metrics) and Grafana 
 
 ## Architecture
 
+![Architecture](docs/architecture.png)
+
+Evidence screenshots from a real run are in [`docs/screenshots/`](docs/screenshots).
+
+<details><summary>Mermaid version</summary>
+
+
 ```mermaid
 flowchart LR
     dev[Developer] -- git push --> gh[GitHub repo]
@@ -38,6 +45,8 @@ flowchart LR
     graf -- PromQL --> prom
     graf -- LogQL --> loki
 ```
+
+</details>
 
 ## API
 

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Architecture - Expense Tracker (ESOF401)</title>
+<style>
+  body{margin:0;background:#fff;font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  text{font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  .box{fill:#fff;stroke:#334155;stroke-width:2;rx:10}
+  .t{font-size:17px;font-weight:700;fill:#0f172a}
+  .s{font-size:13px;fill:#475569}
+  .lbl{font-size:13px;font-weight:600}
+</style></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="860" viewBox="0 0 1400 860">
+  <defs>
+    <marker id="aCode" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#2563eb"/></marker>
+    <marker id="aMet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#ea580c"/></marker>
+    <marker id="aLog" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16a34a"/></marker>
+    <marker id="aReq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker>
+  </defs>
+
+  <text x="30" y="40" style="font-size:24px;font-weight:700;fill:#0f172a">Expense &amp; Subscription Tracker – Deployment and Observability Architecture</text>
+  <text x="30" y="64" class="s">Oğuz Çiçek · 20222022406 · ESOF401 Final Project</text>
+
+  <!-- ===== CI/CD lane ===== -->
+  <rect x="20" y="90" width="1360" height="185" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-dasharray="6 4"/>
+  <text x="36" y="114" class="lbl" fill="#1d4ed8">CI/CD – GitHub (cloud)</text>
+
+  <rect class="box" x="40" y="140" width="170" height="110"/>
+  <text x="60" y="175" class="t">Developer</text>
+  <text x="60" y="198" class="s">writes code + config</text>
+  <text x="60" y="218" class="s">git push → main</text>
+
+  <rect class="box" x="270" y="140" width="190" height="110"/>
+  <text x="290" y="175" class="t">GitHub repository</text>
+  <text x="290" y="198" class="s">app, tests, Dockerfile,</text>
+  <text x="290" y="218" class="s">compose, tool configs</text>
+
+  <rect class="box" x="520" y="130" width="560" height="130"/>
+  <text x="540" y="160" class="t">GitHub Actions – .github/workflows/ci-cd.yml</text>
+  <g font-size="14" font-weight="600">
+    <rect x="540" y="180" width="110" height="50" rx="8" fill="#dbeafe" stroke="#2563eb"/><text x="572" y="210">build</text>
+    <rect x="675" y="180" width="110" height="50" rx="8" fill="#dbeafe" stroke="#2563eb"/><text x="712" y="210">test</text>
+    <rect x="810" y="180" width="110" height="50" rx="8" fill="#dbeafe" stroke="#2563eb"/><text x="834" y="210">package</text>
+    <rect x="945" y="180" width="120" height="50" rx="8" fill="#dbeafe" stroke="#2563eb"/><text x="956" y="210">deploy-check</text>
+  </g>
+  <path d="M650 205H672" stroke="#2563eb" stroke-width="2" marker-end="url(#aCode)"/>
+  <path d="M785 205H807" stroke="#2563eb" stroke-width="2" marker-end="url(#aCode)"/>
+  <path d="M920 205H942" stroke="#2563eb" stroke-width="2" marker-end="url(#aCode)"/>
+
+  <rect class="box" x="1140" y="140" width="220" height="110"/>
+  <text x="1160" y="175" class="t">GHCR</text>
+  <text x="1160" y="198" class="s">GitHub Container Registry</text>
+  <text x="1160" y="218" class="s">:latest, :sha-&lt;commit&gt;</text>
+
+  <path d="M210 195H266" stroke="#2563eb" stroke-width="2.5" marker-end="url(#aCode)"/>
+  <path d="M460 195H516" stroke="#2563eb" stroke-width="2.5" marker-end="url(#aCode)"/>
+  <path d="M1080 195H1136" stroke="#2563eb" stroke-width="2.5" marker-end="url(#aCode)"/>
+  <text x="1090" y="186" class="lbl" fill="#2563eb">push</text>
+
+  <!-- ===== Runtime lane ===== -->
+  <rect x="20" y="320" width="1360" height="440" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text x="36" y="344" class="lbl" fill="#334155">Runtime – docker compose (laptop / CI runner), one Docker network</text>
+
+  <path d="M1005 230 V303 H700 V398" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#aCode)" fill="none"/>
+  <text x="712" y="298" class="lbl" fill="#2563eb">deploy-check: docker compose up + smoke test</text>
+
+  <rect class="box" x="40" y="430" width="180" height="110"/>
+  <text x="60" y="465" class="t">User / traffic</text>
+  <text x="60" y="488" class="s">browser, curl,</text>
+  <text x="60" y="508" class="s">generate_traffic.py</text>
+
+  <rect class="box" x="300" y="400" width="300" height="170" style="stroke:#0f172a;stroke-width:3"/>
+  <text x="320" y="432" class="t">Expense Tracker API</text>
+  <text x="320" y="454" class="s">FastAPI · Python 3.12 · SQLite volume · :8000</text>
+  <text x="320" y="482" class="s">/expenses  /subscriptions  /summary</text>
+  <text x="320" y="504" class="s">/health  (status, Docker HEALTHCHECK)</text>
+  <text x="320" y="526" class="s">/metrics (Prometheus client)</text>
+  <text x="320" y="548" class="s">JSON logs → stdout</text>
+
+  <path d="M220 485H296" stroke="#64748b" stroke-width="2.5" marker-end="url(#aReq)"/>
+  <text x="228" y="475" class="lbl" fill="#64748b">HTTP</text>
+
+  <rect class="box" x="700" y="400" width="250" height="110"/>
+  <text x="720" y="435" class="t">Prometheus :9090</text>
+  <text x="720" y="458" class="s">prometheus.yml (scrape 5s)</text>
+  <text x="720" y="478" class="s">alert-rules.yml (3 rules)</text>
+
+  <path d="M696 455H604" stroke="#ea580c" stroke-width="2.5" marker-end="url(#aMet)"/>
+  <text x="618" y="445" class="lbl" fill="#ea580c">scrape</text><text x="618" y="478" class="lbl" fill="#ea580c">/metrics</text>
+
+  <rect class="box" x="300" y="620" width="300" height="100"/>
+  <text x="320" y="655" class="t">Docker engine</text>
+  <text x="320" y="678" class="s">container stdout/stderr (json-file)</text>
+  <path d="M450 570V616" stroke="#16a34a" stroke-width="2.5" marker-end="url(#aLog)"/>
+  <text x="462" y="598" class="lbl" fill="#16a34a">stdout</text>
+
+  <rect class="box" x="700" y="620" width="250" height="100"/>
+  <text x="720" y="655" class="t">Grafana Alloy :12345</text>
+  <text x="720" y="678" class="s">config.alloy: discover → parse</text>
+  <text x="720" y="698" class="s">JSON → level label</text>
+  <path d="M600 670H696" stroke="#16a34a" stroke-width="2.5" marker-end="url(#aLog)"/>
+  <text x="612" y="660" class="lbl" fill="#16a34a">docker.sock</text>
+
+  <rect class="box" x="1040" y="620" width="200" height="100"/>
+  <text x="1060" y="655" class="t">Loki :3100</text>
+  <text x="1060" y="678" class="s">loki-config.yml</text>
+  <text x="1060" y="698" class="s">7-day retention</text>
+  <path d="M950 670H1036" stroke="#16a34a" stroke-width="2.5" marker-end="url(#aLog)"/>
+  <text x="958" y="660" class="lbl" fill="#16a34a">push logs</text>
+
+  <rect class="box" x="1040" y="400" width="320" height="130" style="stroke:#f59e0b;stroke-width:3"/>
+  <text x="1060" y="435" class="t">Grafana :3000</text>
+  <text x="1060" y="458" class="s">provisioned data sources + dashboard</text>
+  <text x="1060" y="478" class="s">11 panels: rate, errors, p95, logs …</text>
+  <text x="1060" y="498" class="s">title shows name + student ID</text>
+
+  <path d="M1036 455H954" stroke="#ea580c" stroke-width="2.5" marker-end="url(#aMet)"/>
+  <text x="962" y="445" class="lbl" fill="#ea580c">PromQL</text>
+  <path d="M1140 616V534" stroke="#16a34a" stroke-width="2.5" marker-end="url(#aLog)"/>
+  <text x="1148" y="580" class="lbl" fill="#16a34a">LogQL</text>
+
+  <!-- legend -->
+  <g transform="translate(40,790)" font-size="14">
+    <path d="M0 0H40" stroke="#2563eb" stroke-width="3"/><text x="50" y="5">code / image flow</text>
+    <path d="M220 0H260" stroke="#ea580c" stroke-width="3"/><text x="270" y="5">metrics flow</text>
+    <path d="M410 0H450" stroke="#16a34a" stroke-width="3"/><text x="460" y="5">log flow</text>
+    <path d="M580 0H620" stroke="#64748b" stroke-width="3"/><text x="630" y="5">user requests</text>
+    <text x="800" y="5" fill="#475569">Arrow direction = direction in which data travels; queries point to the queried system.</text>
+  </g>
+</svg>
+</body></html>
