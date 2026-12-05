@@ -5,11 +5,14 @@ Usage:
     python scripts/generate_traffic.py --duration 300
     python scripts/generate_traffic.py --url http://localhost:8000 --duration 30
 
+NOTE: the data is written into the real database. Before using the app for real,
+reset it with `docker compose down -v`.
+
 Only the Python standard library is used, so no installation is needed.
 Mix of requests (approximate):
     ~70% normal  : create/list expenses, list subscriptions, monthly summary
     ~15% invalid : negative amount (422), bad month (400), unknown id (404)
-    ~15% other   : add/delete subscriptions, upcoming renewals
+    ~15% other   : add subscriptions, upcoming renewals, health checks
 Server-side 5xx errors and slow responses come from CHAOS_ERROR_RATE / CHAOS_SLOW_RATE
 in docker-compose.yml.
 """

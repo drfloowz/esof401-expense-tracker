@@ -35,6 +35,7 @@ prom_up()      { curl -fsS "$PROM/api/v1/query" --data-urlencode 'query=up{job="
 prom_metrics() { curl -fsS "$PROM/api/v1/query" --data-urlencode 'query=sum(http_requests_total{job="expense-tracker"})' | jq -e '(.data.result[0].value[1] | tonumber) > 0'; }
 loki_logs()    { curl -fsS -G "$LOKI/loki/api/v1/query_range" --data-urlencode 'query={job="expense-tracker", level="INFO"}' --data-urlencode 'limit=5' | jq -e '.data.result | length > 0'; }
 loki_warn()    { curl -fsS -G "$LOKI/loki/api/v1/query_range" --data-urlencode 'query={job="expense-tracker", level="WARNING"}' --data-urlencode 'limit=5' | jq -e '.data.result | length > 0'; }
+loki_err()     { curl -fsS -G "$LOKI/loki/api/v1/query_range" --data-urlencode 'query={job="expense-tracker", level="ERROR"}' --data-urlencode 'limit=5' | jq -e '.data.result | length > 0'; }
 gf_dash()      { curl -fsS -u "$GF_AUTH" "$GRAFANA/api/dashboards/uid/expense-tracker" | jq -e '.dashboard.panels | length >= 2'; }
 gf_ds()        { curl -fsS -u "$GF_AUTH" "$GRAFANA/api/datasources" | jq -e '[.[].type] | contains(["prometheus","loki"])'; }
 
@@ -42,6 +43,7 @@ retry "prometheus scrapes app (up == 1)"      prom_up
 retry "prometheus has http_requests_total"    prom_metrics
 retry "loki has INFO logs from the app"       loki_logs
 retry "loki has WARNING logs from the app"    loki_warn
+retry "loki has ERROR logs from the app"      loki_err
 retry "grafana dashboard provisioned"         gf_dash
 retry "grafana data sources provisioned"      gf_ds
 
