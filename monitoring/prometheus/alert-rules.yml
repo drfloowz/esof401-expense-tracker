@@ -1,0 +1,40 @@
+# Alert rules. Prometheus evaluates the "expr" query continuously; if it stays true
+# for the "for" duration the alert becomes FIRING (visible at http://localhost:9090/alerts).
+
+groups:
+  - name: expense-tracker-alerts
+    rules:
+      # The app did not answer the last scrape -> it is down.
+      - alert: ExpenseTrackerDown
+        expr: up{job="expense-tracker"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Expense Tracker API is down"
+          description: "Prometheus could not scrape app:8000 for 30 seconds."
+
+      # More than 5% of requests in the last minute ended with a 5xx status.
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="expense-tracker", status=~"5.."}[1m]))
+            /
+          sum(rate(http_requests_total{job="expense-tracker"}[1m])) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate on Expense Tracker"
+          description: "{{ $value | humanizePercentage }} of requests are failing."
+
+      # 95% of requests should finish faster than 500 ms.
+      - alert: SlowResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="expense-tracker"}[1m]))) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 latency above 500 ms"
+          description: "95th percentile response time is {{ $value | humanizeDuration }}."

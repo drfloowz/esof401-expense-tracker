@@ -1,0 +1,125 @@
+# CI/CD pipeline:  build  ->  test  ->  package (Docker image, push to GHCR)  ->  deploy-check
+# Runs on every push and pull request to main, and can be started by hand (workflow_dispatch).
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: by default the job token may only read the repository.
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"                       # same version as the Dockerfile base image
+  IMAGE_NAME: ghcr.io/${{ github.repository }}  # e.g. ghcr.io/<user>/esof401-expense-tracker
+
+jobs:
+  # ---------------------------------------------------------------- 1. BUILD
+  build:
+    name: Build (install + lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4              # get the code
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip                           # reuse downloaded packages between runs
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check app tests scripts
+
+      - name: Compile all Python files
+        run: python -m compileall -q app
+
+  # ---------------------------------------------------------------- 2. TEST
+  test:
+    name: Test (pytest)
+    needs: build                               # runs only if build succeeded
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Run tests
+        run: pytest -v
+
+  # ---------------------------------------------------------------- 3. PACKAGE
+  package:
+    name: Package (Docker image -> GHCR)
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                          # needed to push to GitHub Container Registry
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Log in with the automatic, short-lived GITHUB_TOKEN (no password stored in the repo).
+      # Pull requests only build the image, they do not push it.
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Image tags: "latest" for main and "sha-<commit>" so every build is traceable to a commit.
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha                 # reuse layers from earlier runs
+          cache-to: type=gha,mode=max
+
+  # ---------------------------------------------------------------- 4. DEPLOY CHECK
+  # Starts the full stack (app + Prometheus + Grafana + Loki + Alloy) on the runner and
+  # verifies end to end that metrics and logs arrive. A failing check fails the pipeline.
+  deploy-check:
+    name: Deploy check (docker compose + smoke test)
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the stack
+        run: docker compose up -d --build
+
+      - name: End-to-end smoke test
+        run: bash scripts/smoke_test.sh
+
+      - name: Show container status and app logs (always, for debugging)
+        if: always()
+        run: |
+          docker compose ps
+          docker compose logs --tail=40 app alloy loki
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

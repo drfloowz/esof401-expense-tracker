@@ -1,0 +1,11 @@
+# Tells Grafana to load every dashboard JSON file found in /var/lib/grafana/dashboards.
+apiVersion: 1
+
+providers:
+  - name: expense-tracker
+    folder: ESOF401
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30      # re-read the folder every 30s (edit JSON -> refresh)
+    options:
+      path: /var/lib/grafana/dashboards

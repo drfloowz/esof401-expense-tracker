@@ -1,0 +1,22 @@
+# Prometheus configuration: WHAT to scrape, HOW OFTEN, and which alert rules to evaluate.
+
+global:
+  scrape_interval: 5s        # pull metrics from every target every 5 seconds (short for the demo)
+  evaluation_interval: 5s    # evaluate alert rules every 5 seconds
+
+rule_files:
+  - /etc/prometheus/alert-rules.yml   # mounted by docker-compose
+
+scrape_configs:
+  # Our application. "app" is the docker compose service name; Docker's DNS resolves it.
+  - job_name: expense-tracker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          owner: "Oguz Cicek (20222022406)"
+
+  # Prometheus also monitors itself (useful to see that scraping works).
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

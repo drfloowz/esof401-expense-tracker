@@ -1,0 +1,41 @@
+# Grafana Loki - single-process ("monolithic") mode, storing everything on the local disk.
+# Fine for one machine / a demo; production would use object storage (S3, GCS, ...).
+
+auth_enabled: false            # single tenant, no auth header needed (local only)
+
+server:
+  http_listen_port: 3100       # Alloy pushes logs here, Grafana queries here
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki           # on the loki-data volume
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks   # compressed log data
+      rules_directory: /loki/rules
+  replication_factor: 1        # only one copy, we have only one instance
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb              # index format (current recommended)
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h            # one index file per day
+
+limits_config:
+  retention_period: 168h       # keep logs for 7 days
+  allow_structured_metadata: true
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true      # actually delete logs older than retention_period
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false     # do not send usage statistics to Grafana Labs

@@ -1,0 +1,61 @@
+// Grafana Alloy pipeline: Docker container logs  ->  parse JSON  ->  Loki
+// Each block is a component; "forward_to" connects one component to the next.
+
+// 1) Find running containers through the Docker socket.
+//    The filter asks Docker for ONLY the container of the compose service "app",
+//    so logs of Prometheus/Grafana/Loki themselves are not collected.
+discovery.docker "app" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.service=app"]
+  }
+}
+
+// 2) Turn Docker metadata into readable Loki labels.
+discovery.relabel "app" {
+  targets = []   // only the rules are used (see relabel_rules below)
+
+  // container name "/expense-tracker" -> label container="expense-tracker"
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+// 3) Read the stdout/stderr logs of the kept containers.
+loki.source.docker "app" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.app.targets
+  relabel_rules = discovery.relabel.app.rules
+  labels        = { job = "expense-tracker" }
+  forward_to    = [loki.process.json.receiver]
+}
+
+// 4) Our app logs JSON. Extract the "level" field and make it a label,
+//    so Grafana can filter with {level="ERROR"} very cheaply.
+loki.process "json" {
+  stage.json {
+    expressions = { level = "level" }
+  }
+
+  stage.labels {
+    values = { level = "" }   // "" = use the extracted value with the same name
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// 5) Push the log lines to Loki.
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

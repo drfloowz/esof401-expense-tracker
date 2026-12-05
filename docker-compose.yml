@@ -1,0 +1,99 @@
+# ---------------------------------------------------------------------------
+# Starts the whole system with one command:   docker compose up -d --build
+#
+#   app        -> our API                      http://localhost:8000/docs
+#   prometheus -> scrapes app /metrics         http://localhost:9090
+#   grafana    -> dashboards (metrics + logs)  http://localhost:3000
+#   loki       -> stores logs                  (internal, port 3100)
+#   alloy      -> reads container logs, sends them to Loki   http://localhost:12345
+#
+# All services join the default compose network, so they reach each other by
+# service name (e.g. Prometheus scrapes "app:8000", Grafana queries "loki:3100").
+# ---------------------------------------------------------------------------
+
+services:
+  app:
+    build: .                                # build the image from our Dockerfile
+    image: expense-tracker:local
+    container_name: expense-tracker
+    ports:
+      - "8000:8000"                         # host:container
+    environment:
+      APP_OWNER: "Oguz Cicek (20222022406)" # shown in every log line and in /health
+      LOG_LEVEL: INFO
+      MONTHLY_BUDGET: "15000"
+      # Demo fault injection: 5% of requests fail, 5% are slow (set both to 0 for real use)
+      CHAOS_ERROR_RATE: ${CHAOS_ERROR_RATE:-0.05}
+      CHAOS_SLOW_RATE: ${CHAOS_SLOW_RATE:-0.05}
+    volumes:
+      - app-data:/data                      # SQLite database survives restarts
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: loki
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./logging/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.7.1
+    container_name: alloy
+    command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+    ports:
+      - "12345:12345"                       # Alloy's own UI (shows the pipeline graph)
+    volumes:
+      - ./logging/config.alloy:/etc/alloy/config.alloy:ro
+      # Read-only access to the Docker API so Alloy can discover containers and read their logs
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # Password comes from the environment / .env file, never committed to git.
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      # Viewers can open dashboards without logging in (local demo only)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/expense-tracker.json
+    volumes:
+      # "Provisioning": data sources and dashboards are loaded from files at startup,
+      # so nothing has to be clicked together by hand (reproducible).
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
+
+# Named volumes: data managed by Docker that outlives the containers.
+volumes:
+  app-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:
