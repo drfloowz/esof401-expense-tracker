@@ -6,3 +6,4 @@ venv/
 .ruff_cache/
 data/
 .env
+.DS_Store
